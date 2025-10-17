@@ -1,0 +1,464 @@
+@page "/ordenes-ventas"
+@using AdventureWorks.Enterprise.WebApp.Models.DTOs
+@using AdventureWorks.Enterprise.WebApp.Services
+@inject VentasService VentasService
+@inject IJSRuntime JSRuntime
+@rendermode InteractiveServer
+
+<PageTitle>Órdenes de Ventas - AdventureWorks</PageTitle>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3 text-info"><i class="bi bi-cart-fill me-2"></i>Órdenes de Ventas</h1>
+                <button class="btn btn-info" @onclick="ShowCreateModal">
+                    <i class="bi bi-plus-circle me-2"></i>Nueva Orden de Venta
+                </button>
+            </div>
+
+            @if (isLoading)
+            {
+                <div class="text-center">
+                    <div class="spinner-border text-info" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="card shadow-sm">
+                    <div class="card-header bg-light">
+                        <h5 class="card-title mb-0">Lista de Órdenes de Ventas</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>Número Orden</th>
+                                        <th>Cliente</th>
+                                        <th>Vendedor</th>
+                                        <th>Fecha Orden</th>
+                                        <th>Fecha Vencimiento</th>
+                                        <th>Estado</th>
+                                        <th>Total</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var order in pagedSalesOrders)
+                                    {
+                                        <tr>
+                                            <td>@order.SalesOrderNumber</td>
+                                            <td>@order.CustomerName</td>
+                                            <td>@(order.SalesPersonName ?? "N/A")</td>
+                                            <td>@order.OrderDate.ToString("dd/MM/yyyy")</td>
+                                            <td>@order.DueDate.ToString("dd/MM/yyyy")</td>
+                                            <td>
+                                                <span class="badge @GetStatusBadgeClass(order.Status)">
+                                                    @GetStatusDescription(order.Status)
+                                                </span>
+                                            </td>
+                                            <td>@order.TotalDue.ToString("C")</td>
+                                            <td>
+                                                <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => ShowEditModal(order)">
+                                                    <i class="bi bi-pencil"></i>
+                                                </button>
+                                                <button class="btn btn-sm btn-outline-info" @onclick="() => ShowDetailsModal(order)">
+                                                    <i class="bi bi-eye"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- Componente de paginación -->
+                        <AdventureWorks.Enterprise.WebApp.Components.Shared.PaginationComponent 
+                            TItem="SalesOrderHeaderDto"
+                            Items="salesOrders"
+                            PageSize="pageSize"
+                            CurrentPage="currentPage"
+                            OnPageChange="HandlePageChange"
+                            OnPageSizeChange="HandlePageSizeChange" />
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Crear/Editar Orden de Venta -->
+<div class="modal fade @(showModal ? "show d-block" : "")" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title">@(isEditing ? "Editar Orden de Venta" : "Nueva Orden de Venta")</h5>
+                <button type="button" class="btn-close btn-close-white" @onclick="CloseModal"></button>
+            </div>
+            <div class="modal-body">
+                <form @onsubmit="SaveSalesOrder" @onsubmit:preventDefault="true">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Cliente *</label>
+                                <select class="form-select" @bind="currentSalesOrder.CustomerID" required disabled="@isEditing">
+                                    <option value="0">Seleccione un cliente...</option>
+                                    @foreach (var customer in customers)
+                                    {
+                                        <option value="@customer.CustomerID">@customer.FullName</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Vendedor</label>
+                                <select class="form-select" @bind="currentSalesOrder.SalesPersonID">
+                                    <option value="">Seleccione un vendedor...</option>
+                                    @foreach (var salesPerson in salesPersons)
+                                    {
+                                        <option value="@salesPerson.BusinessEntityID">@salesPerson.EmployeeName</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Fecha de Vencimiento *</label>
+                                <input type="date" class="form-control" @bind="currentSalesOrder.DueDate" required />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Fecha de Envío</label>
+                                <input type="date" class="form-control" @bind="currentSalesOrder.ShipDate" />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Subtotal *</label>
+                                <input type="number" step="0.01" class="form-control" @bind="currentSalesOrder.SubTotal" required />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Impuestos</label>
+                                <input type="number" step="0.01" class="form-control" @bind="currentSalesOrder.TaxAmt" />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Flete</label>
+                                <input type="number" step="0.01" class="form-control" @bind="currentSalesOrder.Freight" />
+                            </div>
+                        </div>
+                        @if (isEditing)
+                        {
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Estado</label>
+                                    <select class="form-select" @bind="currentSalesOrder.Status">
+                                        <option value="1">En Proceso</option>
+                                        <option value="2">Aprobado</option>
+                                        <option value="3">Pendiente</option>
+                                        <option value="4">Rechazado</option>
+                                        <option value="5">Enviado</option>
+                                        <option value="6">Cancelado</option>
+                                    </select>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @onclick="CloseModal">Cancelar</button>
+                <button type="button" class="btn btn-info" @onclick="SaveSalesOrder">
+                    <i class="bi bi-save me-2"></i>Guardar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de Detalles -->
+<div class="modal fade @(showDetailsModal ? "show d-block" : "")" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header bg-secondary text-white">
+                <h5 class="modal-title">Detalles de la Orden de Venta</h5>
+                <button type="button" class="btn-close btn-close-white" @onclick="CloseDetailsModal"></button>
+            </div>
+            <div class="modal-body">
+                @if (selectedOrder != null)
+                {
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <p><strong>Número de Orden:</strong> @selectedOrder.SalesOrderNumber</p>
+                            <p><strong>Cliente:</strong> @selectedOrder.CustomerName</p>
+                            <p><strong>Vendedor:</strong> @(selectedOrder.SalesPersonName ?? "N/A")</p>
+                            <p><strong>Fecha Orden:</strong> @selectedOrder.OrderDate.ToString("dd/MM/yyyy")</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Fecha Vencimiento:</strong> @selectedOrder.DueDate.ToString("dd/MM/yyyy")</p>
+                            <p><strong>Fecha Envío:</strong> @(selectedOrder.ShipDate?.ToString("dd/MM/yyyy") ?? "N/A")</p>
+                            <p><strong>Estado:</strong> @GetStatusDescription(selectedOrder.Status)</p>
+                            <p><strong>Total:</strong> @selectedOrder.TotalDue.ToString("C")</p>
+                        </div>
+                    </div>
+                    
+                    @if (selectedOrder.SalesOrderDetails.Any())
+                    {
+                        <h6>Detalles de la Orden:</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th>Cantidad</th>
+                                        <th>Precio Unitario</th>
+                                        <th>Descuento</th>
+                                        <th>Total Línea</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var detail in selectedOrder.SalesOrderDetails)
+                                    {
+                                        <tr>
+                                            <td>@detail.ProductName</td>
+                                            <td>@detail.OrderQty</td>
+                                            <td>@detail.UnitPrice.ToString("C")</td>
+                                            <td>@detail.UnitPriceDiscount.ToString("P")</td>
+                                            <td>@detail.LineTotal.ToString("C")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                }
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @onclick="CloseDetailsModal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+private List<SalesOrderHeaderDto> salesOrders = new();
+private List<SalesOrderHeaderDto> pagedSalesOrders = new();
+private List<CustomerDto> customers = new();
+private List<SalesPersonDto> salesPersons = new();
+private bool isLoading = true;
+private bool showModal = false;
+private bool showDetailsModal = false;
+private bool isEditing = false;
+private SalesOrderHeaderDto? selectedOrder;
+private int editingSalesOrderId;
+
+// Paginación
+private int currentPage = 1;
+private int pageSize = 40;
+
+private CreateSalesOrderHeaderDto currentSalesOrder = new CreateSalesOrderHeaderDto
+{
+    DueDate = DateTime.Today.AddDays(30),
+    Status = 1
+};
+
+protected override async Task OnInitializedAsync()
+{
+    await LoadData();
+}
+
+private async Task LoadData()
+{
+    try
+    {
+        isLoading = true;
+        var loadTasks = new[]
+        {
+            LoadSalesOrders(),
+            LoadCustomers(),
+            LoadSalesPersons()
+        };
+        await Task.WhenAll(loadTasks);
+        UpdatePagedSalesOrders();
+    }
+    catch (Exception ex)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Error al cargar datos: {ex.Message}");
+    }
+    finally
+    {
+        isLoading = false;
+        StateHasChanged();
+    }
+}
+
+private async Task LoadSalesOrders()
+{
+    salesOrders = await VentasService.GetSalesOrdersAsync();
+}
+
+private async Task LoadCustomers()
+{
+    customers = await VentasService.GetCustomersAsync();
+}
+
+private async Task LoadSalesPersons()
+{
+    salesPersons = await VentasService.GetSalesPersonsAsync();
+}
+
+private void UpdatePagedSalesOrders()
+{
+    var startIndex = (currentPage - 1) * pageSize;
+    pagedSalesOrders = salesOrders.Skip(startIndex).Take(pageSize).ToList();
+}
+
+private async Task HandlePageChange(int page)
+{
+    currentPage = page;
+    UpdatePagedSalesOrders();
+    StateHasChanged();
+}
+
+private async Task HandlePageSizeChange(int newPageSize)
+{
+    pageSize = newPageSize;
+    currentPage = 1;
+    UpdatePagedSalesOrders();
+    StateHasChanged();
+}
+
+    private string GetStatusBadgeClass(byte status)
+    {
+        return status switch
+        {
+            1 => "bg-primary",
+            2 => "bg-success",
+            3 => "bg-warning",
+            4 => "bg-danger",
+            5 => "bg-info",
+            6 => "bg-secondary",
+            _ => "bg-light"
+        };
+    }
+
+    private string GetStatusDescription(byte status)
+    {
+        return status switch
+        {
+            1 => "En Proceso",
+            2 => "Aprobado",
+            3 => "Pendiente",
+            4 => "Rechazado",
+            5 => "Enviado",
+            6 => "Cancelado",
+            _ => "Desconocido"
+        };
+    }
+
+    private void ShowCreateModal()
+    {
+        isEditing = false;
+        currentSalesOrder = new CreateSalesOrderHeaderDto
+        {
+            DueDate = DateTime.Today.AddDays(30),
+            Status = 1
+        };
+        showModal = true;
+    }
+
+    private void ShowEditModal(SalesOrderHeaderDto order)
+    {
+        isEditing = true;
+        editingSalesOrderId = order.SalesOrderID;
+        
+        currentSalesOrder = new CreateSalesOrderHeaderDto
+        {
+            CustomerID = order.CustomerID,
+            SalesPersonID = order.SalesPersonID,
+            DueDate = order.DueDate,
+            ShipDate = order.ShipDate,
+            Status = order.Status,
+            SubTotal = order.SubTotal,
+            TaxAmt = order.TaxAmt,
+            Freight = order.Freight
+        };
+        
+        showModal = true;
+    }
+
+    private void ShowDetailsModal(SalesOrderHeaderDto order)
+    {
+        selectedOrder = order;
+        showDetailsModal = true;
+    }
+
+    private void CloseModal()
+    {
+        showModal = false;
+    }
+
+    private void CloseDetailsModal()
+    {
+        showDetailsModal = false;
+        selectedOrder = null;
+    }
+
+    private async Task SaveSalesOrder()
+    {
+        try
+        {
+            if (isEditing)
+            {
+                var updateDto = new UpdateSalesOrderHeaderDto
+                {
+                    SalesPersonID = currentSalesOrder.SalesPersonID,
+                    DueDate = currentSalesOrder.DueDate,
+                    ShipDate = currentSalesOrder.ShipDate,
+                    Status = currentSalesOrder.Status,
+                    SubTotal = currentSalesOrder.SubTotal,
+                    TaxAmt = currentSalesOrder.TaxAmt,
+                    Freight = currentSalesOrder.Freight
+                };
+
+                var success = await VentasService.UpdateSalesOrderAsync(editingSalesOrderId, updateDto);
+                if (success)
+                {
+                    await JSRuntime.InvokeVoidAsync("alert", "Orden de venta actualizada exitosamente");
+                    await LoadSalesOrders();
+                    CloseModal();
+                }
+                else
+                {
+                    await JSRuntime.InvokeVoidAsync("alert", "Error al actualizar la orden de venta");
+                }
+            }
+            else
+            {
+                var result = await VentasService.CreateSalesOrderAsync(currentSalesOrder);
+                if (result != null)
+                {
+                    await JSRuntime.InvokeVoidAsync("alert", "Orden de venta creada exitosamente");
+                    await LoadSalesOrders();
+                    CloseModal();
+                }
+                else
+                {
+                    await JSRuntime.InvokeVoidAsync("alert", "Error al crear la orden de venta");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            await JSRuntime.InvokeVoidAsync("alert", $"Error: {ex.Message}");
+        }
+    }
+}

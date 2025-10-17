@@ -1,0 +1,265 @@
+@page "/inventario"
+@using AdventureWorks.Enterprise.WebApp.Models.DTOs
+@using AdventureWorks.Enterprise.WebApp.Services
+@inject ProduccionService ProduccionService
+@inject IJSRuntime JSRuntime
+@rendermode InteractiveServer
+
+<PageTitle>Inventario - AdventureWorks</PageTitle>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3 text-success"><i class="bi bi-stack me-2"></i>Gestión de Inventario</h1>
+                <button class="btn btn-success" @onclick="ShowCreateModal">
+                    <i class="bi bi-plus-circle me-2"></i>Nuevo Inventario
+                </button>
+            </div>
+
+            @if (isLoading)
+            {
+                <div class="text-center">
+                    <div class="spinner-border text-success" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="card shadow-sm">
+                    <div class="card-header bg-light">
+                        <h5 class="card-title mb-0">Inventario de Productos</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>Producto ID</th>
+                                        <th>Ubicación ID</th>
+                                        <th>Ubicación</th>
+                                        <th>Estante</th>
+                                        <th>Bin</th>
+                                        <th>Cantidad</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var inventory in pagedInventories)
+                                    {
+                                        <tr>
+                                            <td>@inventory.ProductID</td>
+                                            <td>@inventory.LocationID</td>
+                                            <td>@inventory.LocationName</td>
+                                            <td>@inventory.Shelf</td>
+                                            <td>@inventory.Bin</td>
+                                            <td>
+                                                <span class="badge @(inventory.Quantity <= 10 ? "bg-danger" : inventory.Quantity <= 50 ? "bg-warning" : "bg-success")">
+                                                    @inventory.Quantity
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <button class="btn btn-sm btn-outline-primary" @onclick="() => ShowEditModal(inventory)">
+                                                    <i class="bi bi-pencil"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- Componente de paginación -->
+                        <AdventureWorks.Enterprise.WebApp.Components.Shared.PaginationComponent 
+                            TItem="ProductInventoryDto"
+                            Items="inventories"
+                            PageSize="pageSize"
+                            CurrentPage="currentPage"
+                            OnPageChange="HandlePageChange"
+                            OnPageSizeChange="HandlePageSizeChange" />
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Crear/Editar Inventario -->
+<div class="modal fade @(showModal ? "show d-block" : "")" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">@(isEditing ? "Editar Inventario" : "Nuevo Inventario")</h5>
+                <button type="button" class="btn-close btn-close-white" @onclick="CloseModal"></button>
+            </div>
+            <div class="modal-body">
+                <form @onsubmit="SaveInventory" @onsubmit:preventDefault="true">
+                    <div class="mb-3">
+                        <label class="form-label">Producto ID *</label>
+                        <input type="number" class="form-control" @bind="currentInventory.ProductID" required disabled="@isEditing" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Ubicación ID *</label>
+                        <input type="number" class="form-control" @bind="currentInventory.LocationID" required disabled="@isEditing" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Estante *</label>
+                        <input type="text" class="form-control" @bind="currentInventory.Shelf" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Bin</label>
+                        <input type="number" class="form-control" @bind="currentInventory.Bin" min="0" max="100" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Cantidad *</label>
+                        <input type="number" class="form-control" @bind="currentInventory.Quantity" required min="0" />
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @onclick="CloseModal">Cancelar</button>
+                <button type="button" class="btn btn-success" @onclick="SaveInventory">
+                    <i class="bi bi-save me-2"></i>Guardar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+private List<ProductInventoryDto> inventories = new();
+private List<ProductInventoryDto> pagedInventories = new();
+private bool isLoading = true;
+private bool showModal = false;
+private bool isEditing = false;
+private int editingProductId;
+private short editingLocationId;
+
+// Paginación
+private int currentPage = 1;
+private int pageSize = 40;
+
+private CreateProductInventoryDto currentInventory = new CreateProductInventoryDto();
+
+protected override async Task OnInitializedAsync()
+{
+    await LoadInventories();
+}
+
+private async Task LoadInventories()
+{
+    try
+    {
+        isLoading = true;
+        inventories = await ProduccionService.GetProductInventoryAsync();
+        UpdatePagedInventories();
+    }
+    catch (Exception ex)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Error al cargar inventarios: {ex.Message}");
+    }
+    finally
+    {
+        isLoading = false;
+        StateHasChanged();
+    }
+}
+
+private void UpdatePagedInventories()
+{
+    var startIndex = (currentPage - 1) * pageSize;
+    pagedInventories = inventories.Skip(startIndex).Take(pageSize).ToList();
+}
+
+private async Task HandlePageChange(int page)
+{
+    currentPage = page;
+    UpdatePagedInventories();
+    StateHasChanged();
+}
+
+private async Task HandlePageSizeChange(int newPageSize)
+{
+    pageSize = newPageSize;
+    currentPage = 1;
+    UpdatePagedInventories();
+    StateHasChanged();
+}
+
+    private void ShowCreateModal()
+    {
+        isEditing = false;
+        currentInventory = new CreateProductInventoryDto();
+        showModal = true;
+    }
+
+    private void ShowEditModal(ProductInventoryDto inventory)
+    {
+        isEditing = true;
+        editingProductId = inventory.ProductID;
+        editingLocationId = inventory.LocationID;
+        
+        currentInventory = new CreateProductInventoryDto
+        {
+            ProductID = inventory.ProductID,
+            LocationID = inventory.LocationID,
+            Shelf = inventory.Shelf,
+            Bin = inventory.Bin,
+            Quantity = inventory.Quantity
+        };
+        
+        showModal = true;
+    }
+
+    private void CloseModal()
+    {
+        showModal = false;
+    }
+
+    private async Task SaveInventory()
+    {
+        try
+        {
+            if (isEditing)
+            {
+                var updateDto = new UpdateProductInventoryDto
+                {
+                    Shelf = currentInventory.Shelf,
+                    Bin = currentInventory.Bin,
+                    Quantity = currentInventory.Quantity
+                };
+
+                var success = await ProduccionService.UpdateProductInventoryAsync(editingProductId, editingLocationId, updateDto);
+                if (success)
+                {
+                    await JSRuntime.InvokeVoidAsync("alert", "Inventario actualizado exitosamente");
+                    await LoadInventories();
+                    CloseModal();
+                }
+                else
+                {
+                    await JSRuntime.InvokeVoidAsync("alert", "Error al actualizar el inventario");
+                }
+            }
+            else
+            {
+                var result = await ProduccionService.CreateProductInventoryAsync(currentInventory);
+                if (result != null)
+                {
+                    await JSRuntime.InvokeVoidAsync("alert", "Inventario creado exitosamente");
+                    await LoadInventories();
+                    CloseModal();
+                }
+                else
+                {
+                    await JSRuntime.InvokeVoidAsync("alert", "Error al crear el inventario");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            await JSRuntime.InvokeVoidAsync("alert", $"Error: {ex.Message}");
+        }
+    }
+}

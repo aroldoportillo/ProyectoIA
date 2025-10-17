@@ -1,0 +1,304 @@
+@page "/ordenes"
+@using AdventureWorks.Enterprise.WebApp.Models.DTOs
+@using AdventureWorks.Enterprise.WebApp.Services
+@inject ProduccionService ProduccionService
+@inject IJSRuntime JSRuntime
+@rendermode InteractiveServer
+
+<PageTitle>Órdenes de Trabajo - AdventureWorks</PageTitle>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3 text-warning"><i class="bi bi-clipboard-check me-2"></i>Órdenes de Trabajo</h1>
+                <button class="btn btn-warning" @onclick="ShowCreateModal">
+                    <i class="bi bi-plus-circle me-2"></i>Nueva Orden
+                </button>
+            </div>
+
+            @if (isLoading)
+            {
+                <div class="text-center">
+                    <div class="spinner-border text-warning" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="card shadow-sm">
+                    <div class="card-header bg-light">
+                        <h5 class="card-title mb-0">Lista de Órdenes de Trabajo</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>ID Orden</th>
+                                        <th>Producto</th>
+                                        <th>Cantidad Ordenada</th>
+                                        <th>Cantidad En Stock</th>
+                                        <th>Desechada</th>
+                                        <th>Fecha Inicio</th>
+                                        <th>Fecha Vencimiento</th>
+                                        <th>Estado</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var workOrder in pagedWorkOrders)
+                                    {
+                                        <tr>
+                                            <td>@workOrder.WorkOrderID</td>
+                                            <td>@workOrder.ProductName</td>
+                                            <td>@workOrder.OrderQty</td>
+                                            <td>@workOrder.StockedQty</td>
+                                            <td>@workOrder.ScrappedQty</td>
+                                            <td>@workOrder.StartDate.ToString("dd/MM/yyyy")</td>
+                                            <td>@workOrder.DueDate.ToString("dd/MM/yyyy")</td>
+                                            <td>
+                                                @if (workOrder.EndDate.HasValue)
+                                                {
+                                                    <span class="badge bg-success">Completada</span>
+                                                }
+                                                else if (workOrder.DueDate < DateTime.Today)
+                                                {
+                                                    <span class="badge bg-danger">Vencida</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-primary">En Proceso</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                <button class="btn btn-sm btn-outline-primary" @onclick="() => ShowEditModal(workOrder)">
+                                                    <i class="bi bi-pencil"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- Componente de paginación -->
+                        <AdventureWorks.Enterprise.WebApp.Components.Shared.PaginationComponent 
+                            TItem="WorkOrderDto"
+                            Items="workOrders"
+                            PageSize="pageSize"
+                            CurrentPage="currentPage"
+                            OnPageChange="HandlePageChange"
+                            OnPageSizeChange="HandlePageSizeChange" />
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Crear/Editar Orden de Trabajo -->
+<div class="modal fade @(showModal ? "show d-block" : "")" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title">@(isEditing ? "Editar Orden de Trabajo" : "Nueva Orden de Trabajo")</h5>
+                <button type="button" class="btn-close" @onclick="CloseModal"></button>
+            </div>
+            <div class="modal-body">
+                <form @onsubmit="SaveWorkOrder" @onsubmit:preventDefault="true">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Producto ID *</label>
+                                <input type="number" class="form-control" @bind="currentWorkOrder.ProductID" required disabled="@isEditing" />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Cantidad Ordenada *</label>
+                                <input type="number" class="form-control" @bind="currentWorkOrder.OrderQty" required min="1" />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Cantidad Desechada</label>
+                                <input type="number" class="form-control" @bind="currentWorkOrder.ScrappedQty" min="0" />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Fecha de Inicio *</label>
+                                <input type="date" class="form-control" @bind="currentWorkOrder.StartDate" required disabled="@isEditing" />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Fecha de Vencimiento *</label>
+                                <input type="date" class="form-control" @bind="currentWorkOrder.DueDate" required />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Fecha de Finalización</label>
+                                <input type="date" class="form-control" @bind="currentWorkOrder.EndDate" />
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @onclick="CloseModal">Cancelar</button>
+                <button type="button" class="btn btn-warning" @onclick="SaveWorkOrder">
+                    <i class="bi bi-save me-2"></i>Guardar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+private List<WorkOrderDto> workOrders = new();
+private List<WorkOrderDto> pagedWorkOrders = new();
+private bool isLoading = true;
+private bool showModal = false;
+private bool isEditing = false;
+private int editingWorkOrderId;
+
+// Paginación
+private int currentPage = 1;
+private int pageSize = 40;
+
+private CreateWorkOrderDto currentWorkOrder = new CreateWorkOrderDto
+{
+    StartDate = DateTime.Today,
+    DueDate = DateTime.Today.AddDays(7)
+};
+
+protected override async Task OnInitializedAsync()
+{
+    await LoadWorkOrders();
+}
+
+private async Task LoadWorkOrders()
+{
+    try
+    {
+        isLoading = true;
+        workOrders = await ProduccionService.GetWorkOrdersAsync();
+        UpdatePagedWorkOrders();
+    }
+    catch (Exception ex)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Error al cargar órdenes de trabajo: {ex.Message}");
+    }
+    finally
+    {
+        isLoading = false;
+        StateHasChanged();
+    }
+}
+
+private void UpdatePagedWorkOrders()
+{
+    var startIndex = (currentPage - 1) * pageSize;
+    pagedWorkOrders = workOrders.Skip(startIndex).Take(pageSize).ToList();
+}
+
+private async Task HandlePageChange(int page)
+{
+    currentPage = page;
+    UpdatePagedWorkOrders();
+    StateHasChanged();
+}
+
+private async Task HandlePageSizeChange(int newPageSize)
+{
+    pageSize = newPageSize;
+    currentPage = 1;
+    UpdatePagedWorkOrders();
+    StateHasChanged();
+}
+
+    private void ShowCreateModal()
+    {
+        isEditing = false;
+        currentWorkOrder = new CreateWorkOrderDto
+        {
+            StartDate = DateTime.Today,
+            DueDate = DateTime.Today.AddDays(7)
+        };
+        showModal = true;
+    }
+
+    private void ShowEditModal(WorkOrderDto workOrder)
+    {
+        isEditing = true;
+        editingWorkOrderId = workOrder.WorkOrderID;
+        
+        currentWorkOrder = new CreateWorkOrderDto
+        {
+            ProductID = workOrder.ProductID,
+            OrderQty = workOrder.OrderQty,
+            ScrappedQty = workOrder.ScrappedQty,
+            StartDate = workOrder.StartDate,
+            DueDate = workOrder.DueDate,
+            EndDate = workOrder.EndDate
+        };
+        
+        showModal = true;
+    }
+
+    private void CloseModal()
+    {
+        showModal = false;
+    }
+
+    private async Task SaveWorkOrder()
+    {
+        try
+        {
+            if (isEditing)
+            {
+                var updateDto = new UpdateWorkOrderDto
+                {
+                    OrderQty = currentWorkOrder.OrderQty,
+                    ScrappedQty = currentWorkOrder.ScrappedQty,
+                    DueDate = currentWorkOrder.DueDate,
+                    EndDate = currentWorkOrder.EndDate
+                };
+
+                var success = await ProduccionService.UpdateWorkOrderAsync(editingWorkOrderId, updateDto);
+                if (success)
+                {
+                    await JSRuntime.InvokeVoidAsync("alert", "Orden de trabajo actualizada exitosamente");
+                    await LoadWorkOrders();
+                    CloseModal();
+                }
+                else
+                {
+                    await JSRuntime.InvokeVoidAsync("alert", "Error al actualizar la orden de trabajo");
+                }
+            }
+            else
+            {
+                var result = await ProduccionService.CreateWorkOrderAsync(currentWorkOrder);
+                if (result != null)
+                {
+                    await JSRuntime.InvokeVoidAsync("alert", "Orden de trabajo creada exitosamente");
+                    await LoadWorkOrders();
+                    CloseModal();
+                }
+                else
+                {
+                    await JSRuntime.InvokeVoidAsync("alert", "Error al crear la orden de trabajo");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            await JSRuntime.InvokeVoidAsync("alert", $"Error: {ex.Message}");
+        }
+    }
+}

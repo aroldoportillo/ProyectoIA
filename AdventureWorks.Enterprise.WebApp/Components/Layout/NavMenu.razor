@@ -1,0 +1,70 @@
+﻿@rendermode InteractiveServer
+
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">AdventureWorks Enterprise</a>
+    </div>
+</div>
+
+<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Inicio
+            </NavLink>
+        </div>
+
+        <!-- Producción Menu -->
+        <div class="nav-item px-3">
+            <div class="nav-link dropdown-toggle" @onclick="ToggleProduccionMenu" style="cursor: pointer;">
+                <span class="bi bi-gear-fill-nav-menu" aria-hidden="true"></span> Producción
+            </div>
+            <div class="@(showProduccionSubmenu ? "collapse show" : "collapse")" id="produccionSubmenu">
+                <div class="submenu px-4">
+                    <NavLink class="nav-link" href="productos">
+                        <span class="bi bi-box-seam-nav-menu" aria-hidden="true"></span> Productos
+                    </NavLink>
+                    <NavLink class="nav-link" href="inventario">
+                        <span class="bi bi-stack-nav-menu" aria-hidden="true"></span> Inventario
+                    </NavLink>
+                    <NavLink class="nav-link" href="ordenes">
+                        <span class="bi bi-clipboard-check-nav-menu" aria-hidden="true"></span> Órdenes
+                    </NavLink>
+                </div>
+            </div>
+        </div>
+
+        <!-- Órdenes de Ventas Menu -->
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="ordenes-ventas">
+                <span class="bi bi-cart-fill-nav-menu" aria-hidden="true"></span> Órdenes de Ventas
+            </NavLink>
+        </div>
+
+        <!-- Recursos Humanos Menu -->
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="recursos-humanos">
+                <span class="bi bi-people-fill-nav-menu" aria-hidden="true"></span> Recursos Humanos
+            </NavLink>
+        </div>
+
+        <!-- Reportes Menu -->
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="reportes">
+                <span class="bi bi-graph-up-nav-menu" aria-hidden="true"></span> Reportes
+            </NavLink>
+        </div>
+    </nav>
+</div>
+
+@code {
+    private bool showProduccionSubmenu = false;
+
+    private void ToggleProduccionMenu()
+    {
+        showProduccionSubmenu = !showProduccionSubmenu;
+    }
+}
+

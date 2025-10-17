@@ -1,0 +1,2 @@
+realiza la documentacion tecnica detallada del modulo de produccion, que explique la arquitectura de ese modulo en la api(endpoints, modelos, DTOs utilizados, y lógica
+de negocio principal) genera un documento llamado DocTecnica en la raiz de la solucion.

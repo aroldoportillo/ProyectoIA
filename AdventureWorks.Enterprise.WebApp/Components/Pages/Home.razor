@@ -1,0 +1,107 @@
+@page "/"
+
+<PageTitle>AdventureWorks Enterprise - Inicio</PageTitle>
+
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <!-- Hero Section -->
+            <div class="bg-primary text-white rounded-3 p-5 mb-4 text-center">
+                <h1 class="display-4 fw-bold">
+                    <i class="bi bi-building me-3"></i>
+                    Bienvenido al sistema AdventureWorks Enterprise
+                </h1>
+                <p class="lead">Sistema integrado de gestión empresarial para administrar recursos humanos, producción, ventas e inventario</p>
+            </div>
+
+            <!-- Quick Access Cards -->
+            <div class="row g-4 mb-4">
+                <div class="col-md-3">
+                    <div class="card h-100 text-center border-danger">
+                        <div class="card-body">
+                            <i class="bi bi-people-fill text-danger mb-3" style="font-size: 3rem;"></i>
+                            <h5 class="card-title text-danger">Recursos Humanos</h5>
+                            <p class="card-text">Gestión de empleados y departamentos</p>
+                            <a href="/recursos-humanos" class="btn btn-outline-danger">Acceder</a>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-3">
+                    <div class="card h-100 text-center border-success">
+                        <div class="card-body">
+                            <i class="bi bi-gear-fill text-success mb-3" style="font-size: 3rem;"></i>
+                            <h5 class="card-title text-success">Producción</h5>
+                            <p class="card-text">Productos, inventario y órdenes de trabajo</p>
+                            <div class="dropdown">
+                                <button class="btn btn-outline-success dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                    Acceder
+                                </button>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" href="/productos">Productos</a></li>
+                                    <li><a class="dropdown-item" href="/inventario">Inventario</a></li>
+                                    <li><a class="dropdown-item" href="/ordenes">Órdenes</a></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-3">
+                    <div class="card h-100 text-center border-info">
+                        <div class="card-body">
+                            <i class="bi bi-cart-fill text-info mb-3" style="font-size: 3rem;"></i>
+                            <h5 class="card-title text-info">Ventas</h5>
+                            <p class="card-text">Órdenes de venta y gestión de clientes</p>
+                            <a href="/ordenes-ventas" class="btn btn-outline-info">Acceder</a>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-3">
+                    <div class="card h-100 text-center border-warning">
+                        <div class="card-body">
+                            <i class="bi bi-graph-up text-warning mb-3" style="font-size: 3rem;"></i>
+                            <h5 class="card-title text-warning">Reportes</h5>
+                            <p class="card-text">Análisis y reportes del sistema</p>
+                            <a href="/reportes" class="btn btn-outline-warning">Acceder</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats Section -->
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <div class="card bg-light">
+                        <div class="card-body text-center">
+                            <i class="bi bi-speedometer2 text-primary mb-2" style="font-size: 2rem;"></i>
+                            <h6 class="card-title">Sistema Optimizado</h6>
+                            <p class="card-text small">Interfaz moderna y eficiente para máxima productividad</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="card bg-light">
+                        <div class="card-body text-center">
+                            <i class="bi bi-shield-check text-success mb-2" style="font-size: 2rem;"></i>
+                            <h6 class="card-title">Datos Seguros</h6>
+                            <p class="card-text small">Información protegida con los más altos estándares de seguridad</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="card bg-light">
+                        <div class="card-body text-center">
+                            <i class="bi bi-clock-history text-info mb-2" style="font-size: 2rem;"></i>
+                            <h6 class="card-title">Disponible 24/7</h6>
+                            <p class="card-text small">Acceso continuo para gestionar tu empresa en cualquier momento</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
